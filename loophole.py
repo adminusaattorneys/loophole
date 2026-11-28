@@ -1280,7 +1280,7 @@ def rule_CRY004(ctx):
 # ---------------------------------------------------------------------------
 
 def rule_EVAL001(ctx):
-    """eval() with dynamic input."""
+    """eval() with dynamic input, plus Python exec() / compile()."""
     out = []
     for i, line in enumerate(ctx.lines, 1):
         m = re.search(r"(?<![\w.])eval\s*\(", line)
@@ -1299,6 +1299,38 @@ def rule_EVAL001(ctx):
                 "Never eval() dynamic input. Use JSON.parse, ast.literal_eval"
                 ", or a proper parser instead.",
                 taint=_taint_note(taint_var, taint_src, "eval()")))
+    if ctx.lang == "py":
+        # Issue #88: Python exec() and builtin compile() walk past the
+        # eval-only pattern. Gated to py because JS exec() is
+        # child_process (CMD001) and PHP has no builtin by these names.
+        # The (?<![\w.]) guard also keeps re.compile() out: that takes a
+        # regex pattern, not code to execute.
+        def _is_code_literal(arg):
+            s = arg.strip()
+            while s and s[0] in "rRbB":
+                s = s[1:]
+            return is_string_literal(s)
+        for builtin in ("exec", "compile"):
+            for i, line in enumerate(ctx.lines, 1):
+                m = re.search(r"(?<![\w.])" + builtin + r"\s*\(", line)
+                if not m:
+                    continue
+                args = call_args(line, r"(?<![\w.])" + builtin)
+                if args is None:
+                    continue
+                first = _first_arg(args) if builtin == "compile" else args
+                if _is_code_literal(first):
+                    continue  # exec("x = 1") / compile("x = 1", ...) — literal
+                taint_var, taint_src = ctx.flow(args)
+                if re.search(r"\$\w+|\+\s*['\"]|['\"]\s*\+|\$\{|%s|f['\"]", args) \
+                        or taint_var or taint_src or re.search(r"[A-Za-z_$][\w$]*", args):
+                    out.append(ctx.hit(
+                        "EVAL001", "critical", builtin + "() with dynamic input", i,
+                        builtin + "() runs attacker-controlled strings as code in "
+                        "the app's context — arbitrary code execution.",
+                        "Never exec() or compile() dynamic input. Use "
+                        "ast.literal_eval or a proper parser instead.",
+                        taint=_taint_note(taint_var, taint_src, builtin + "()")))
     return out
 
 
