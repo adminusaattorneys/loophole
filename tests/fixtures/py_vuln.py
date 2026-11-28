@@ -160,3 +160,10 @@ async def fastapi_run(request):
 async def fastapi_search(request):
     body = await request.json()  # tainted (FastAPI)
     cursor.execute("SELECT * FROM items WHERE sku = %s" % body["sku"])  # SQLI002 (tainted)
+# --- Issue #88: EVAL001 exec() / compile() on dynamic input ---
+@app.route('/run')
+def run_code():
+    code = request.args.get('code')  # tainted
+    exec(code)  # EVAL001 critical (tainted)
+    compile(code, '<s>', 'eval')  # EVAL001 critical (tainted)
+    return 'ok'
