@@ -315,6 +315,11 @@ CACHE_VERSION = 89
 # FtpStream::connect(...) uses are now reported and caches need
 # rescanning.
 CACHE_VERSION = 90
+# v91: TF005 (new rule, issue #928) flags publicly_accessible = true
+# on RDS instances and cluster instances, so previously silent
+# publicly reachable databases are now reported and caches need
+# rescanning.
+CACHE_VERSION = 91
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
@@ -18617,6 +18622,23 @@ def rule_TF004(ctx):
     return out
 
 
+def rule_TF005(ctx):
+    """RDS instance publicly accessible from the internet."""
+    out = []
+    for i, line in _iac_lines(ctx):
+        if re.search(r"\bpublicly_accessible\s*=\s*true\b", line):
+            out.append(ctx.hit(
+                "TF005", "high", "RDS publicly accessible", i,
+                "publicly_accessible = true gives the database a "
+                "public IP/DNS name, so anyone on the internet can "
+                "reach it — the security group and the database "
+                "credentials are the only things left in the way.",
+                "Set publicly_accessible = false and reach the "
+                "database through a bastion, VPN or private "
+                "connectivity instead."))
+    return out
+
+
 def rule_KUB001(ctx):
     """Privileged container."""
     out = []
@@ -18931,7 +18953,7 @@ def rule_EXTRACT001(ctx):
 
 
 # ---------------------------------------------------------------------------
-# Rule registry — 125 rules
+# Rule registry — 126 rules
 
 # ---------------------------------------------------------------------------
 
@@ -19064,6 +19086,7 @@ RULES = [
     ("TF002", ("tf",), rule_TF002),
     ("TF003", ("tf",), rule_TF003),
     ("TF004", ("tf",), rule_TF004),
+    ("TF005", ("tf",), rule_TF005),
     ("KUB001", ("yaml",), rule_KUB001),
     ("KUB002", ("yaml",), rule_KUB002),
     ("KUB003", ("yaml",), rule_KUB003),
@@ -19113,12 +19136,14 @@ RULE_CWE = {
     # debug code in production), zip-slip extraction (CWE-22).
     "XSS007": "CWE-79", "LS001": "CWE-922", "MSG001": "CWE-707",
     "PPROF001": "CWE-489", "EXTRACT001": "CWE-22",
-    # IaC wave (2026-12-01): public ACL (CWE-732), open ingress and
-    # host namespaces (CWE-200), unencrypted storage (CWE-311),
+    # IaC wave (2026-12-01): public ACL (CWE-732), open ingress, host
+    # namespaces and publicly accessible databases (CWE-200),
+    # unencrypted storage (CWE-311),
     # wildcard IAM (CWE-284), privileged containers (CWE-250),
     # unpinned images (CWE-829).
     "TF001": "CWE-732", "TF002": "CWE-200", "TF003": "CWE-311",
-    "TF004": "CWE-284", "KUB001": "CWE-250", "KUB002": "CWE-250",
+    "TF004": "CWE-284", "TF005": "CWE-200",
+    "KUB001": "CWE-250", "KUB002": "CWE-250",
     "KUB003": "CWE-200", "KUB004": "CWE-829",
     # SQL injection (CWE-89).
     "SQLI001": "CWE-89", "SQLI002": "CWE-89", "SQLI003": "CWE-89",
@@ -19592,7 +19617,7 @@ def _load_all_rule_meta():
     order. The rule functions stay the single source of truth — the
     literals are re-read from this file's AST — but the file is parsed
     a single time and the result cached, so emitting SARIF (which needs
-    all 125 rules, fired or not) stays fast. Returns {} when the file
+    all 126 rules, fired or not) stays fast. Returns {} when the file
     cannot be read.
     """
     global _ALL_RULE_META
@@ -22067,6 +22092,12 @@ def suggest_fix(finding, lines, lang=None):
         if new != raw:
             return raw, new, ("Terraform will recreate the instance "
                               "from an encrypted snapshot")
+    if rid == "TF005" and "publicly_accessible" in raw:
+        new = re.sub(r"(publicly_accessible\s*=\s*)true\b", r"\1false",
+                     raw)
+        if new != raw:
+            return raw, new, ("the instance loses its public IP — "
+                              "connect over private networking instead")
     if rid == "KUB001" and "privileged:" in raw:
         return raw, raw.replace("privileged: true", "privileged: false"), \
             "the workload must not need host devices or extra capabilities"
