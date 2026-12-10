@@ -146,6 +146,7 @@ All notable changes to Loophalt (formerly Loophole) are documented here.
   not a Rails controller and a header value held in a variable. Ruby
   fixtures extended and covered by selftest; `scan --rules` lists
   HDR002 with `js,py,go,php,rb`; `CACHE_VERSION` 101.
+- **KUB005 (fixes #929)** — new rule: `runAsUser: 0` / `runAsNonRoot: false` in a `securityContext` now fires KUB005 (medium, CWE-250) — the manifest counterpart of DOCK001 (Dockerfile with no `USER`): the container's processes run as root. `runAsUser: 10001` / `runAsNonRoot: true` and commented-out code stay silent. Kubernetes fixtures extended and covered by selftest; `scan --rules` lists KUB005 with `yaml`; 128 rules total, `CACHE_VERSION` 124.
 
 - **CLEAR001 ported to Rust (fixes #840)** — `FtpStream::connect(...)`
   (the `ftp` / `suppaftp` crates, including fully-qualified
