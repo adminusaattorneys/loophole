@@ -6,6 +6,8 @@ All notable changes to Loophalt (formerly Loophole) are documented here.
 
 ### Added
 
+- **TF005 (fixes #928)** — new rule: `aws_db_instance` / `aws_rds_cluster_instance` with `publicly_accessible = true` now fires TF005 (high, CWE-200) — the database gets a public IP/DNS name reachable from the internet, gated only by its security group and credentials. `publicly_accessible = false`, a variable reference and commented-out code stay silent. Terraform fixtures extended and covered by selftest; `scan --rules` lists TF005 with `tf`; 126 rules total, `CACHE_VERSION` 91.
+
 - **CLEAR001 ported to Rust (fixes #840)** — `FtpStream::connect(...)`
   (the `ftp` / `suppaftp` crates, including fully-qualified
   `suppaftp::FtpStream::connect(...)`) now fires CLEAR001 (medium,
