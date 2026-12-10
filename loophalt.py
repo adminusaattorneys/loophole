@@ -385,6 +385,11 @@ CACHE_VERSION = 139
 # RazorLight / Scriban / RazorEngine renders of a user-controlled
 # template string are now reported.
 CACHE_VERSION = 140
+# v124: KUB005 (new rule, issue #929) flags runAsUser: 0 and
+# runAsNonRoot: false in a securityContext, so previously silent
+# containers running as root are now reported and caches need
+# rescanning. Version 124 assigned by the maintainer for this PR.
+CACHE_VERSION = 124
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
@@ -21060,6 +21065,32 @@ def rule_KUB004(ctx):
     return out
 
 
+def rule_KUB005(ctx):
+    """Container runs as root (runAsUser: 0 / runAsNonRoot: false)."""
+    out = []
+    for i, line in _iac_lines(ctx):
+        if re.search(r"\brunAsUser:\s*0\b", line):
+            out.append(ctx.hit(
+                "KUB005", "medium", "Container runs as root (runAsUser: 0)",
+                i,
+                "runAsUser: 0 runs the container's processes as root — "
+                "a single application compromise is a root compromise "
+                "inside the container, with a much shorter path to the "
+                "host.",
+                "Run as an unprivileged user instead, e.g. "
+                "runAsUser: 10001 with runAsNonRoot: true."))
+        elif re.search(r"\brunAsNonRoot:\s*false\b", line):
+            out.append(ctx.hit(
+                "KUB005", "medium",
+                "Container may run as root (runAsNonRoot: false)", i,
+                "runAsNonRoot: false explicitly allows the container "
+                "to run as root — a single application compromise is "
+                "a root compromise inside the container.",
+                "Set runAsNonRoot: true and run as an unprivileged "
+                "user, e.g. runAsUser: 10001."))
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Wave 3 (competitor study §3 remainder): Brakeman's Rails XSS idiom,
 # Bearer-style browser-storage / postMessage checks, Gosec's pprof
@@ -21303,7 +21334,7 @@ def rule_EXTRACT001(ctx):
 
 
 # ---------------------------------------------------------------------------
-# Rule registry — 126 rules
+# Rule registry — 128 rules
 
 # ---------------------------------------------------------------------------
 
@@ -21441,6 +21472,7 @@ RULES = [
     ("KUB002", ("yaml",), rule_KUB002),
     ("KUB003", ("yaml",), rule_KUB003),
     ("KUB004", ("yaml",), rule_KUB004),
+    ("KUB005", ("yaml",), rule_KUB005),
     ("KUB007", ("yaml",), rule_KUB007),
     ("XPATH001", ("js", "py", "php", "rb", "cs", "rs"), rule_XPATH001),
     ("SES001", ("php", "py"), rule_SES001),
@@ -21491,11 +21523,12 @@ RULE_CWE = {
     "PPROF001": "CWE-489", "EXTRACT001": "CWE-22",
     # IaC wave (2026-12-01): public ACL (CWE-732), open ingress and
     # host namespaces (CWE-200), unencrypted storage (CWE-311),
-    # wildcard IAM (CWE-284), privileged containers (CWE-250),
-    # unpinned images (CWE-829).
+    # wildcard IAM (CWE-284), privileged containers and containers
+    # running as root (CWE-250), unpinned images (CWE-829).
     "TF001": "CWE-732", "TF002": "CWE-200", "TF003": "CWE-311",
     "TF004": "CWE-284", "KUB001": "CWE-250", "KUB002": "CWE-250",
-    "KUB003": "CWE-200", "KUB004": "CWE-829", "KUB007": "CWE-693",
+    "KUB003": "CWE-200", "KUB004": "CWE-829", "KUB005": "CWE-250",
+    "KUB007": "CWE-693",
     # SQL injection (CWE-89).
     "SQLI001": "CWE-89", "SQLI002": "CWE-89", "SQLI003": "CWE-89",
     "SQLI004": "CWE-89", "SQLI005": "CWE-89", "SQLI006": "CWE-89", "SQLI007": "CWE-89",
@@ -21968,7 +22001,7 @@ def _load_all_rule_meta():
     order. The rule functions stay the single source of truth — the
     literals are re-read from this file's AST — but the file is parsed
     a single time and the result cached, so emitting SARIF (which needs
-    all 126 rules, fired or not) stays fast. Returns {} when the file
+    all 128 rules, fired or not) stays fast. Returns {} when the file
     cannot be read.
     """
     global _ALL_RULE_META
@@ -24454,6 +24487,13 @@ def suggest_fix(finding, lines, lang=None):
             if a in raw:
                 return raw, raw.replace(a, a.replace("true", "false")), \
                     "expose the workload through a Service instead"
+    if rid == "KUB005":
+        if "runAsUser: 0" in raw:
+            return raw, raw.replace("runAsUser: 0", "runAsUser: 10001"), \
+                "use a non-root UID your image actually provides"
+        if "runAsNonRoot: false" in raw:
+            return raw, raw.replace("runAsNonRoot: false",
+                                    "runAsNonRoot: true"), None
     return None
 
 
