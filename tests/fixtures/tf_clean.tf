@@ -47,3 +47,9 @@ JSON
 resource "aws_db_instance" "main" {
   password = var.db_password
 }
+
+resource "aws_lambda_function_url" "private" {
+  function_name      = "webhook"
+  authorization_type = "AWS_IAM"
+}
+# authorization_type = "NONE"
