@@ -385,11 +385,11 @@ CACHE_VERSION = 139
 # RazorLight / Scriban / RazorEngine renders of a user-controlled
 # template string are now reported.
 CACHE_VERSION = 140
-# v124: KUB005 (new rule, issue #929) flags runAsUser: 0 and
+# v151: KUB005 (new rule, issue #929) flags runAsUser: 0 and
 # runAsNonRoot: false in a securityContext, so previously silent
 # containers running as root are now reported and caches need
-# rescanning. Version 124 assigned by the maintainer for this PR.
-CACHE_VERSION = 124
+# rescanning. Version 151 assigned by the maintainer for this PR.
+CACHE_VERSION = 151
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
