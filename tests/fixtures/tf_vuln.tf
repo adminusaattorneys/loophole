@@ -1,4 +1,4 @@
-# Vulnerable Terraform fixture — TF001..TF004 must each fire.
+# Vulnerable Terraform fixture — TF001, TF002, TF003, TF004 and TF007 must each fire.
 resource "aws_s3_bucket" "uploads" {
   bucket = "my-uploads"
   acl    = "public-read"
@@ -41,3 +41,8 @@ resource "local_file" "k" {
 }
 aws_key = "AKIAIOSFODNN7REALKEY"
 provider_token = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+resource "aws_lambda_function_url" "public" {
+  function_name      = "webhook"
+  authorization_type = "NONE"
+}
