@@ -6,6 +6,8 @@ All notable changes to Loophalt (formerly Loophole) are documented here.
 
 ### Added
 
+- **TF007 (fixes #975)** — new rule: an `aws_lambda_function_url` with `authorization_type = "NONE"` now fires TF007 (high, CWE-306) — the function URL is reachable by anyone who knows it, with no authentication. `authorization_type = "AWS_IAM"`, commented lines, and the attribute named only in a string stay silent. Terraform fixtures extended and covered by selftest; `scan --rules` lists TF007 with `tf`; 128 rules total, `CACHE_VERSION` 141.
+
 - **SSTI001 ported to C# (fixes #705)** — `engine.CompileRenderStringAsync(key, template, model)` (RazorLight, the template is the 2nd argument), `engine.CompileRenderAsync(key, model)` with a dynamic key, `Scriban.Template.Parse(template)` and `Engine.Razor.RunCompile / Parse(template, ...)` (RazorEngine) now fire SSTI001 (high, CWE-1336) when the template argument is tainted, concatenated or `$""`-interpolated. A fixed literal template stays silent, as does user data passed only as the model. C# fixtures extended and covered by selftest; `scan --rules` lists SSTI001 with `js,py,go,php,rb,rs,cs`; `CACHE_VERSION` 140.
 
 - **CORS002 ported to C# (fixes #781)** — ASP.NET Core CORS policies
